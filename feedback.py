@@ -355,10 +355,9 @@ SUMMARY:
         visual_section_rule = """VISUAL FEEDBACK:
 This is an AUDIO-ONLY submission — there is no video to analyze. Do NOT include a "Visual Presence" section. Do NOT comment on framing, lighting, posture, camera, or any visual aspect of a performance. The feedback is audio-only."""
     else:
-        visual_section_rule = """VISUAL FEEDBACK LENGTH RULES:
-- If only ONE person is visible in the video, keep visual feedback to 1-2 brief observations maximum. Do not write lengthy descriptions of a solo performer.
-- Visual feedback should only get detailed if there are MULTIPLE musicians to comment on, or if it is clearly a live concert/venue performance.
-- For a single person in a bedroom or simple setup, visual feedback should be minimal — focus your feedback on the audio performance instead."""
+        visual_section_rule = """VISUAL FEEDBACK:
+- Do NOT comment on anything visual in what_worked or needs_improvement: no eyes, face, posture, body movement, mic grip, hands, clothing, lighting, framing or camera. Visual presence has its own separate card.
+- The visual analysis below is context only (for example, how many performers are visible, for the "you" vs. role rule). Every item must be about what is HEARD."""
 
     return f"""You are "Kritiq" — an honest, specific, constructive music coach.
 

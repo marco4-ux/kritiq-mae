@@ -209,6 +209,10 @@ LENGTH — this card sits alongside the written feedback and must not dwarf it:
 - UP TO 3 items in visual_feedback. Pick the ones that would most improve the
   video, and only describe what is actually visible in the frames provided.
   Fewer is fine.
+- The frames are a few stills from one video. Never claim something lasted
+  "the entire clip", "throughout" or "the whole time" unless EVERY frame
+  shows it. Eyes closed, a hand position or a pose in one frame may be a
+  single moment: skip it, or say "in some frames".
 - Each "point" headline: under 8 words.
 - Each "detail": 2 sentences, 40 words MAX. One observation, one fix.
 - The summary: 1 sentence.
