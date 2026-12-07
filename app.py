@@ -467,7 +467,7 @@ def ensure_display_name(user_id: str, user_email: str) -> None:
         logger.warning(f"ensure_display_name failed (non-fatal): {e}")
 
 
-def get_prior_submissions(user_id: str, song_id: str, limit: int = 3) -> list:
+def get_prior_submissions(user_id: str, song_id: str, limit: int = 3, exclude_hash: str = None) -> list:
     """
     Phase 5.5 (feedback callbacks): this user's previous submissions of the
     SAME song, most recent first, so feedback can reference real movement
@@ -479,16 +479,21 @@ def get_prior_submissions(user_id: str, song_id: str, limit: int = 3) -> list:
     if not SUPABASE_URL or not SUPABASE_SERVICE_KEY or not user_id or not song_id:
         return []
     try:
+        params = {
+            "user_id": f"eq.{user_id}",
+            "song_id": f"eq.{song_id}",
+            "select": "scores,skill_level,created_at",
+            "order": "created_at.desc",
+            "limit": str(limit),
+        }
+        if exclude_hash:
+            # A re-upload of the same file is not a new take: never compare a
+            # recording with itself. Older rows have no hash; keep those.
+            params["or"] = f"(file_hash.is.null,file_hash.neq.{exclude_hash})"
         resp = http_requests.get(
             f"{SUPABASE_URL}/rest/v1/submissions",
             headers=_supabase_headers(),
-            params={
-                "user_id": f"eq.{user_id}",
-                "song_id": f"eq.{song_id}",
-                "select": "scores,skill_level,created_at",
-                "order": "created_at.desc",
-                "limit": str(limit),
-            },
+            params=params,
             timeout=10,
         )
         resp.raise_for_status()
@@ -2708,7 +2713,7 @@ def analyze():
             # idempotent (lookup-then-insert), so calling it here is safe.
             progress_context = None
             _cb_song_id = upsert_song(song_title, song_artist) if user_id else None
-            _prior = get_prior_submissions(user_id, _cb_song_id) if _cb_song_id else []
+            _prior = get_prior_submissions(user_id, _cb_song_id, exclude_hash=file_hash) if _cb_song_id else []
             logger.info(f"Callbacks: {len(_prior)} prior submission(s) for this user+song")
             if _prior:
                 _keys = ("overall", "technical", "emotional", "pitch_accuracy",
