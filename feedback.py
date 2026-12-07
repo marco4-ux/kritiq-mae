@@ -768,16 +768,19 @@ Previous feedback summary: {json.dumps(prev, indent=2) if prev else 'None availa
 This submission's skill level: {progress_context.get('current_skill_level', 'unknown')}
 
 CALLBACK RULES:
-- Reference their history specifically. In "what_worked", name what improved since last
-  time. In "needs_improvement", pick up where previous feedback left off rather than
-  starting over.
-- Cite movement in the SUB-METRICS (pitch, timing, chords, dynamics, tone). Those are raw
-  measurements and ARE comparable across every submission.
-- NEVER compare "overall", "technical", or "emotional" across submissions at DIFFERENT
-  skill levels. Those are calibrated per tier, so changing tier moves the number for
-  reasons unrelated to the playing. Compare them only when the skill level is identical.
-- Only claim improvement or decline you can point to in the numbers. If nothing moved
-  meaningfully, say it held steady. Do not invent progress."""
+- Mention their history ONLY when there is a real change by the rules below. Otherwise
+  give feedback on this performance alone, as if it were the first.
+- Cite movement ONLY in pitch, timing and chords. Those respond to the playing.
+  NEVER comment on the history of dynamics, tone or "emotional" (e.g. "hasn't moved",
+  "same score each time"). Those measurements are coarse and often read the same for
+  different takes, so their history says nothing about the performer.
+- A change counts only if it is at least 0.03 on pitch, timing or chords. Smaller
+  differences are noise: do not call them improvement or decline.
+- If pitch, timing and chords are identical to the most recent previous submission,
+  this is a re-upload of the same recording: do not mention previous submissions,
+  progress, or "held steady" at all.
+- NEVER compare "overall" or "technical" across submissions at different skill levels.
+- Do not repeat or follow up on points from previous feedback. Do not invent progress."""
     else:
         prompt += """
 ## PROGRESS CONTEXT
