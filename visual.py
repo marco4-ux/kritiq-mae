@@ -206,8 +206,9 @@ Respond ONLY with valid JSON:
 }
 
 LENGTH — this card sits alongside the written feedback and must not dwarf it:
-- EXACTLY 3 items in visual_feedback. Pick the 3 that would most improve the
-  video, not one from every category.
+- UP TO 3 items in visual_feedback. Pick the ones that would most improve the
+  video, and only describe what is actually visible in the frames provided.
+  Fewer is fine.
 - Each "point" headline: under 8 words.
 - Each "detail": 2 sentences, 40 words MAX. One observation, one fix.
 - The summary: 1 sentence.
@@ -260,7 +261,7 @@ Respond ONLY with valid JSON:
     "summary": "1-2 sentence technique assessment"
 }}
 
-LENGTH: EXACTLY 3 items in visual_feedback, all technique- or setup-focused.
+LENGTH: UP TO 3 items in visual_feedback, all technique- or setup-focused. Only describe what is visible in the frames; fewer is fine.
 Each "point" under 8 words. Each "detail" 2 sentences, 40 words MAX. Summary
 1 sentence.
 Do NOT include any text outside the JSON."""

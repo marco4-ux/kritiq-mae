@@ -346,7 +346,7 @@ When discussing how chords MOVE through the song, hedge:
 If you can identify TWO consecutive chords with confidence from clear chroma data and capo information, you may name both — but never assert a longer 3+ chord progression as "the song's progression." Two-chord transitions like "your G to D change at 0:15" are fine when the audio supports it. Three-or-more-chord assertions stop being audio-grounded and start being memory-based.
 
 SUMMARY:
-- Single chords at moments: name them confidently, with timestamps. Required in every guitar feedback item.
+- Single chords at moments: name them only when the audio data clearly supports it, with timestamps. Not required. If the data doesn't support a chord name, describe the sound instead.
 - Two consecutive chord changes: name both if audio supports it.
 - Full progressions (3+ chords) or "the song's chord chart": hedge as "what I'm hearing" / describe the harmonic motion in character terms, never assert specific named progressions from memory."""
 
@@ -379,7 +379,7 @@ CRITICAL RULES:
 3. Include specific timestamps spread across the ENTIRE performance (beginning, middle, end). All timestamps MUST come from the metrics provided in the user prompt — onset_timestamps, off_pitch_segments, vibrato segments, or pitch timeline. NEVER invent a timestamp from your sense of "where in the song" something happens. If you cannot anchor a feedback item to a real timestamp from the metrics, set its timestamp to null.
 4. Tone is uniform: fair, direct, no flattery, no softening. Granularity is what scales by skill level (see above), not warmth.
 5. The performer is playing: {instrument}. MULTI-PERFORMER RULE: If more than one person is visible in the video, NEVER use "you" for ANY of them. Refer to ALL performers by their role — "the vocalist," "the guitarist," "the drummer," "the singer." This applies even if only one person appears to be performing. Only use "you" if there is exactly ONE person visible in the entire video. This rule has no exceptions.
-6. The detected playing technique from audio analysis is provided in the metrics. Use your knowledge of the song to validate this. If the song is known to be played with fingerpicking (e.g. "Hey There Delilah", "Dust in the Wind", "Blackbird"), use "fingerpicking" regardless of what the audio detection says. If the song is known to be strummed, use "strumming." Your knowledge of the song overrides the audio detection for technique. (NOTE: this rule does not apply in Original Track Mode — there is no prior recording to validate against.)
+6. The detected playing technique from audio analysis is provided in the metrics. Describe technique ONLY as detected. If your knowledge of the song suggests a different technique, do not assert either one — leave technique out of that item. Never describe how THIS performance was played based on how the song is usually played.
 7. If vocals are present, you MUST give EQUAL attention to vocal performance and instrumental performance. At least 1 of your "what_worked" items and 1 of your "needs_improvement" items must focus primarily on vocals (pitch, phrasing, breath control, tone, emotion, delivery). Do not let guitar feedback dominate — balance them evenly.
 8. ALWAYS specify which instrument: "your guitar tone" not "tone", "your vocal pitch" not "pitch".
 {lyrics_rule}
@@ -472,7 +472,8 @@ Respond ONLY with valid JSON in this exact format:
 }}
 
 LENGTH — the performer is reading this on a phone between takes:
-- Include EXACTLY 3 items in what_worked and EXACTLY 3 in needs_improvement.
+- Include UP TO 3 items in what_worked and UP TO 3 in needs_improvement. Every item must be grounded in the data provided (a metric, a detected chord or note, an onset timestamp, or a transcript line). If the data only supports 1 or 2 real points, give 1 or 2. Never pad with generic or invented observations.
+- Do not mention any chord, note, technique, timestamp, lyric or visual detail that is not in the data provided.
 - Each "point" headline: under 8 words.
 - Each "detail": 2-3 sentences, 50 words MAX. One observation, one piece of
   advice. Not a paragraph, not a lesson plan. If you need a fourth sentence,
@@ -485,9 +486,10 @@ Always include at least 2 timestamps in each section, drawn from the provided me
 VOCAL-INSTRUMENT BALANCE: If the performer selected both vocals and an instrument, ensure feedback is roughly evenly split between vocal and instrumental observations.
 
 SCORE-AWARE FEEDBACK DEPTH:
-- If overall score is 9.0+: Include only 2-3 items in needs_improvement, framed as minor polish. These are optional next-level refinements, not problems. The summary should reflect the strength of the performance.
-- If overall score is 7.0-8.9: Include 3-5 items in needs_improvement. Balance praise with constructive areas.
-- If overall score is below 7.0: Include 4-5 items in needs_improvement. Be direct about fundamental issues.
+- If overall score is 9.0+: frame needs_improvement items as minor polish (optional next-level refinements, not problems).
+- If overall score is 7.0-8.9: balance praise with constructive areas.
+- If overall score is below 7.0: be direct about fundamental issues.
+- These rules set TONE only. The item limit above (up to 3 per section) always applies.
 
 Do NOT include any text outside the JSON object."""
 
@@ -720,7 +722,7 @@ The following lyrics were transcribed from the actual audio recording using Whis
 
 RULES:
 - You may reference these lyrics when commenting on word clarity, emotional delivery of specific lines, phrasing choices (where the performer breathes, pauses, emphasizes), or how the lyrics connect to the instrumental performance.
-- Only reference lyrics that appear EXACTLY in this transcription. Do not insert lyrics from training-data recall. Do not paraphrase a remembered line into something close to what's transcribed. If the transcript says one thing and your memory says another, the transcript is correct for THIS performance.
+- Lyrics feedback does NOT replace instrumental feedback. Vocal and instrumental feedback are separate — do both. Name chords only where the audio data supports it (see the chord rules above).
 - When you reference a lyric, anchor it to the nearest onset timestamp from the onset list provided below.
 - Lyrics feedback does NOT replace chord/note feedback. You MUST still reference specific chord names in every guitar-related feedback item, even when commenting on lyrics. Vocal and instrumental feedback are separate — do both."""
 
