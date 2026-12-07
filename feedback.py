@@ -200,6 +200,7 @@ def generate_feedback(
             json={
                 "model": CLAUDE_MODEL,
                 "max_tokens": 2000,
+                "temperature": 0,
                 "system": system_prompt,
                 "messages": [{"role": "user", "content": user_prompt}],
             },
