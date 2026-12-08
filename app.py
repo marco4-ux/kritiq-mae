@@ -1557,6 +1557,12 @@ REQUIRE_LOGIN = True
 # request -- he wants the presence card only. Set True to restore.
 DUAL_VISUAL_ENABLED = False
 
+# Progress callbacks ("cleaner than your last take") are OFF until the app can
+# tell a re-exported copy of the same performance from a new take: a different
+# file of the same video measured 7 points apart, so any progress claim can be
+# false. Feedback then describes each upload on its own.
+CALLBACKS_ENABLED = False
+
 
 def _fetch_display_names(user_ids: list) -> dict:
     """Map user_id -> display_name for a batch of ids. Missing names are
@@ -2713,7 +2719,7 @@ def analyze():
             # idempotent (lookup-then-insert), so calling it here is safe.
             progress_context = None
             _cb_song_id = upsert_song(song_title, song_artist) if user_id else None
-            _prior = get_prior_submissions(user_id, _cb_song_id, exclude_hash=file_hash) if _cb_song_id else []
+            _prior = get_prior_submissions(user_id, _cb_song_id, exclude_hash=file_hash) if (_cb_song_id and CALLBACKS_ENABLED) else []
             logger.info(f"Callbacks: {len(_prior)} prior submission(s) for this user+song")
             if _prior:
                 _keys = ("overall", "technical", "emotional", "pitch_accuracy",
