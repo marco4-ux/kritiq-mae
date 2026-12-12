@@ -138,6 +138,7 @@ def calculate_scores(
         "chord_accuracy": round(chord_acc, 3),
         "dynamic_control": round(dynamic_ctrl, 3),
         "tonal_clarity": round(tonal_clarity, 3),
+        "scoring_version": 2,
         "mode": mode,
         "skill_level": skill_level,  # echoed for feedback tone only
         "score_breakdown": {
@@ -402,6 +403,25 @@ def _timing_consistency(user: dict) -> float:
 
 # ─── Dynamics scoring ────────────────────────────────────────────────
 
+def _interp(x: float, pts: list) -> float:
+    """Piecewise-linear interpolation through (x, y) points; clamps at the ends."""
+    if x <= pts[0][0]:
+        return pts[0][1]
+    if x >= pts[-1][0]:
+        return pts[-1][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x0 <= x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return pts[-1][1]
+
+
+# Same anchor values as the old step bands, placed at band midpoints.
+_RMS_CURVE = [(0.0025, 0.2), (0.0075, 0.65), (0.02, 0.9), (0.2, 0.9), (0.4, 0.6)]
+_RANGE_CURVE = [(0.0025, 0.3), (0.0125, 0.7), (0.085, 0.9), (0.275, 0.8), (0.5, 0.4)]
+_TONE_CURVE = [(400, 0.3), (650, 0.5), (1150, 0.7), (2000, 0.85),
+               (3250, 0.7), (4500, 0.5), (5500, 0.3)]
+
+
 def _dynamic_control(user: dict) -> float:
     """
     Score dynamic range and control.
@@ -409,25 +429,10 @@ def _dynamic_control(user: dict) -> float:
     avg_rms = user.get("avg_rms", 0)
     dynamic_range = user.get("dynamic_range", 0)
 
-    if avg_rms < 0.005:
-        rms_score = 0.2
-    elif avg_rms < 0.01:
-        rms_score = 0.65
-    elif avg_rms < 0.3:
-        rms_score = 0.9
-    else:
-        rms_score = 0.6
-
-    if dynamic_range < 0.005:
-        range_score = 0.3
-    elif dynamic_range < 0.02:
-        range_score = 0.7
-    elif dynamic_range < 0.15:
-        range_score = 0.9
-    elif dynamic_range < 0.4:
-        range_score = 0.8
-    else:
-        range_score = 0.4
+    # Smooth curves instead of step bands: with steps, nearly every take
+    # scored exactly 0.84, so dynamics could never show a difference.
+    rms_score = _interp(avg_rms, _RMS_CURVE)
+    range_score = _interp(dynamic_range, _RANGE_CURVE)
 
     return rms_score * 0.4 + range_score * 0.6
 
@@ -440,20 +445,7 @@ def _tonal_clarity(user: dict) -> float:
     """
     brightness = user.get("avg_brightness", 1500)
 
-    if brightness < 500:
-        return 0.3
-    elif brightness < 800:
-        return 0.5
-    elif brightness < 1500:
-        return 0.7
-    elif brightness < 2500:
-        return 0.85
-    elif brightness < 4000:
-        return 0.7
-    elif brightness < 5000:
-        return 0.5
-    else:
-        return 0.3
+    return _interp(brightness, _TONE_CURVE)
 
 
 # ─── Utility functions ───────────────────────────────────────────────
