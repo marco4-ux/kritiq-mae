@@ -9,7 +9,7 @@ import logging
 import gc
 import hashlib
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s:%(name)s:%(message)s")
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
@@ -2499,7 +2499,11 @@ def analyze():
     # instead of re-running it. Same video -> word-for-word same feedback,
     # zero API cost. Only scoring v2 rows are reused. Any problem here
     # falls through to the full pipeline.
+    _fp_t = time.time()
+    _fp_t = time.time()
     audio_fp = compute_audio_fingerprint(input_path)
+    logger.info(f"Upload: {os.path.getsize(input_path) / 1e6:.1f} MB, fingerprint {time.time() - _fp_t:.1f}s")
+    logger.info(f"Upload: {os.path.getsize(input_path) / 1e6:.1f} MB, fingerprint {time.time() - _fp_t:.1f}s")
     if user_id and file_hash and SUPABASE_URL and SUPABASE_SERVICE_KEY:
         try:
             _song_id = upsert_song(request.form.get("song_title", ""), request.form.get("song_artist", ""))
