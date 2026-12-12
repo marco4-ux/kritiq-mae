@@ -478,6 +478,9 @@ Respond ONLY with valid JSON in this exact format:
 LENGTH — the performer is reading this on a phone between takes:
 - Include UP TO 3 items in what_worked and UP TO 3 in needs_improvement. Every item must be grounded in the data provided (a metric, a detected chord or note, an onset timestamp, or a transcript line). If the data only supports 1 or 2 real points, give 1 or 2. Never pad with generic or invented observations.
 - Do not mention any chord, note, technique, timestamp, lyric or visual detail that is not in the data provided.
+- Dynamics and tone are single whole-clip measurements. Never claim WHERE or WHEN they change, and never attach a timestamp to a dynamics or tone point.
+- Do not default to "flat dynamics" or "emotionally safe delivery". Raise dynamics or emotion as a weakness only when they are clearly the weakest measurements, and at most once per feedback.
+- Banned stock phrases: "solid baseline", "solid foundation", "first pass", "first take", "plays it safe", "flat across the clip", "one volume the whole way through". Say what is specific to THIS performance instead.
 - Each "point" headline: under 8 words.
 - Each "detail": 2-3 sentences, 50 words MAX. One observation, one piece of
   advice. Not a paragraph, not a lesson plan. If you need a fourth sentence,

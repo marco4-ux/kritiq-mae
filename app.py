@@ -2772,7 +2772,7 @@ def analyze():
                     visual_kind = "presence"
                     logger.warning("Step 7: Technique analysis failed, presence only")
             else:
-                visual_kind = "presence" if _sings else "technique"
+                visual_kind = "presence"  # Andy: presence card only, for every upload
                 logger.info(f"Step 7: Running visual analysis (mode={visual_kind})...")
                 visual_analysis = analyze_video(input_path, instrument=instrument, mode=visual_kind)
 
