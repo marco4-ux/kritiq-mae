@@ -327,7 +327,7 @@ Be constructive and specific. Focus on what the performer can control and improv
         json={
             "model": CLAUDE_MODEL,
             "max_tokens": 1000,
-            "temperature": 0,
+            "temperature": 0.5,
             "system": system_prompt,
             "messages": [{"role": "user", "content": content}],
         },

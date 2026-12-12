@@ -2456,6 +2456,58 @@ def analyze():
             )
     except Exception as e:
         logger.warning(f"Gate 1 hashing failed (continuing without): {e}")
+
+    # ─── Phase 8: identical re-upload returns the stored result ─────────
+    # Same user + same file + same skill level, mode, instrument and song:
+    # nothing that drives the analysis changed, so return the saved result
+    # instead of re-running it. Same video -> word-for-word same feedback,
+    # zero API cost. Only scoring v2 rows are reused. Any problem here
+    # falls through to the full pipeline.
+    if user_id and file_hash and SUPABASE_URL and SUPABASE_SERVICE_KEY:
+        try:
+            _song_id = upsert_song(request.form.get("song_title", ""), request.form.get("song_artist", ""))
+            _inst = request.form.get("instrument", "")
+            _params = {
+                "user_id": f"eq.{user_id}",
+                "file_hash": f"eq.{file_hash}",
+                "skill_level": f"eq.{skill_level_early}",
+                "style": f"eq.{song_critique_mode}",
+                "song_id": f"eq.{_song_id}",
+                "instrument": f"eq.{_inst}" if _inst else "is.null",
+                "status": "eq.completed",
+                "scores->>scoring_version": "eq.2",
+                "select": "id,style,stems,performance_analysis,scores,feedback,visual_analysis,visual_kind",
+                "order": "created_at.desc",
+                "limit": "1",
+            }
+            _r = http_requests.get(f"{SUPABASE_URL}/rest/v1/submissions",
+                                   headers=_supabase_headers(), params=_params, timeout=10)
+            _r.raise_for_status()
+            _rows = _r.json() or []
+            if _rows and _rows[0].get("feedback") and _rows[0].get("scores"):
+                _prev = _rows[0]
+                logger.info(f"Reuse: identical re-upload, returning stored submission {_prev['id']}")
+                try:
+                    os.unlink(input_path)
+                except Exception:
+                    pass
+                return jsonify({
+                    "status": "ok",
+                    "submission_id": _prev["id"],
+                    "song_critique_mode": _prev.get("style"),
+                    "audio_only": _prev.get("visual_kind") is None,
+                    "leaderboard_eligible": False,
+                    "pipeline_timing": {"total_seconds": 0, "reused": True},
+                    "stems": _prev.get("stems") or {},
+                    "analysis": _prev.get("performance_analysis"),
+                    "scores": _prev.get("scores"),
+                    "reference": None,
+                    "visual_analysis": _prev.get("visual_analysis"),
+                    "feedback": _prev.get("feedback"),
+                    "reused_result": True,
+                })
+        except Exception as e:
+            logger.warning(f"Reuse lookup failed (running full analysis): {e}")
     
     try:
         t0 = time.time()
