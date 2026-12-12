@@ -382,6 +382,40 @@ def compute_file_hash(file_path: str) -> str:
     return h.hexdigest()
 
 
+# ─── Phase 8: same-performance detection (Chromaprint) ──────────────
+# A re-export/trim of the same recording has a different SHA-256 but the
+# same audio fingerprint. Raw fingerprints are ~8 ints/second.
+SAME_PERFORMANCE_SIM = 0.75  # tune from logged similarities on real takes
+
+
+def compute_audio_fingerprint(path: str, max_seconds: int = 120):
+    """Raw Chromaprint fingerprint (list of ints), or None on any failure."""
+    try:
+        out = subprocess.run(["fpcalc", "-raw", "-length", str(max_seconds), path],
+                             capture_output=True, text=True, timeout=60)
+        for line in out.stdout.splitlines():
+            if line.startswith("FINGERPRINT="):
+                return [int(x) for x in line.split("=", 1)[1].split(",") if x]
+        logger.warning(f"fpcalc returned no fingerprint: {out.stderr[:200]}")
+    except Exception as e:
+        logger.warning(f"Fingerprint failed (continuing without): {e}")
+    return None
+
+
+def fingerprint_similarity(a: list, b: list, max_offset: int = 80) -> float:
+    """Best fraction of matching bits across offsets (handles trims ~10s).
+    1.0 = same audio, ~0.5 = unrelated."""
+    best = 0.0
+    for off in range(-max_offset, max_offset + 1):
+        pa, pb = (a[off:], b) if off >= 0 else (a, b[-off:])
+        n = min(len(pa), len(pb))
+        if n < 50:
+            continue
+        diff = sum(((x ^ y) & 0xFFFFFFFF).bit_count() for x, y in zip(pa[:n], pb[:n]))
+        best = max(best, 1 - diff / (32 * n))
+    return best
+
+
 def check_duplicate_submission(file_hash: str, skill_level: str, user_id: str) -> bool:
     """
     Gate 1 (anti-clone): a submission is a duplicate only if BOTH the file
@@ -621,6 +655,7 @@ def save_submission(data: dict) -> str:
                 # Phase 5.5: leaderboards display instrument per Andy's spec.
                 # Historical rows are NULL -- the board UI must tolerate that.
                 "instrument": data.get("instrument"),
+                "audio_fp": data.get("audio_fp"),
             }
             resp = http_requests.post(
                 f"{SUPABASE_URL}/rest/v1/submissions",
@@ -2463,30 +2498,42 @@ def analyze():
     # instead of re-running it. Same video -> word-for-word same feedback,
     # zero API cost. Only scoring v2 rows are reused. Any problem here
     # falls through to the full pipeline.
+    audio_fp = compute_audio_fingerprint(input_path)
     if user_id and file_hash and SUPABASE_URL and SUPABASE_SERVICE_KEY:
         try:
             _song_id = upsert_song(request.form.get("song_title", ""), request.form.get("song_artist", ""))
             _inst = request.form.get("instrument", "")
             _params = {
                 "user_id": f"eq.{user_id}",
-                "file_hash": f"eq.{file_hash}",
                 "skill_level": f"eq.{skill_level_early}",
                 "style": f"eq.{song_critique_mode}",
                 "song_id": f"eq.{_song_id}",
                 "instrument": f"eq.{_inst}" if _inst else "is.null",
                 "status": "eq.completed",
                 "scores->>scoring_version": "eq.2",
-                "select": "id,style,stems,performance_analysis,scores,feedback,visual_analysis,visual_kind",
+                "select": "id,style,stems,performance_analysis,scores,feedback,visual_analysis,visual_kind,file_hash,audio_fp",
                 "order": "created_at.desc",
-                "limit": "1",
+                "limit": "10",
             }
             _r = http_requests.get(f"{SUPABASE_URL}/rest/v1/submissions",
                                    headers=_supabase_headers(), params=_params, timeout=10)
             _r.raise_for_status()
             _rows = _r.json() or []
-            if _rows and _rows[0].get("feedback") and _rows[0].get("scores"):
-                _prev = _rows[0]
-                logger.info(f"Reuse: identical re-upload, returning stored submission {_prev['id']}")
+            _prev, _why = None, ""
+            for _row in _rows:
+                if not (_row.get("feedback") and _row.get("scores")):
+                    continue
+                if _row.get("file_hash") == file_hash:
+                    _prev, _why = _row, "identical file"
+                    break
+                if audio_fp and _row.get("audio_fp"):
+                    _sim = fingerprint_similarity(audio_fp, _row["audio_fp"])
+                    logger.info(f"Reuse: fingerprint similarity {_sim:.3f} vs submission {_row['id']}")
+                    if _sim >= SAME_PERFORMANCE_SIM:
+                        _prev, _why = _row, f"same performance (similarity {_sim:.2f})"
+                        break
+            if _prev:
+                logger.info(f"Reuse: {_why}, returning stored submission {_prev['id']}")
                 try:
                     os.unlink(input_path)
                 except Exception:
@@ -2849,6 +2896,7 @@ def analyze():
                 "visual_kind": visual_kind,
                 # Phase 5.5 fields
                 "instrument": instrument or None,
+                "audio_fp": audio_fp,
             }
             ensure_display_name(user_id, user_email)
             submission_id = save_submission(submission_data)

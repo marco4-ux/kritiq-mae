@@ -1,7 +1,7 @@
 FROM python:3.11-slim
 
 # Install FFmpeg and libsndfile (for soundfile/librosa)
-RUN apt-get update && apt-get install -y ffmpeg libsndfile1 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y ffmpeg libsndfile1 libchromaprint-tools && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
