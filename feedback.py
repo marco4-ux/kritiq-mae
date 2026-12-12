@@ -773,18 +773,13 @@ Previous feedback summary: {json.dumps(prev, indent=2) if prev else 'None availa
 This submission's skill level: {progress_context.get('current_skill_level', 'unknown')}
 
 CALLBACK RULES:
-- Mention their history ONLY when there is a real change by the rules below. Otherwise
-  give feedback on this performance alone, as if it were the first.
-- Cite movement ONLY in pitch, timing and chords. Those respond to the playing.
-  NEVER comment on the history of dynamics, tone or "emotional" (e.g. "hasn't moved",
-  "same score each time"). Those measurements are coarse and often read the same for
-  different takes, so their history says nothing about the performer.
-- A change counts only if it is at least 0.03 on pitch, timing or chords. Smaller
-  differences are noise: do not call them improvement or decline.
-- If pitch, timing and chords are identical to the most recent previous submission,
-  this is a re-upload of the same recording: do not mention previous submissions,
-  progress, or "held steady" at all.
-- NEVER compare "overall" or "technical" across submissions at different skill levels.
+- Mention their previous take ONLY through "measured_changes" above. Each metric has
+  a verdict decided by the app: IMPROVED, DECLINED or STEADY. This applies everywhere,
+  including the summary.
+- You may say pitch, timing or chords improved or declined ONLY if its verdict says so.
+  Never infer progress from any other number. Never present a STEADY metric as a change.
+- If every verdict is STEADY, do not mention previous takes at all.
+- Never comment on the history of dynamics, tone, "emotional", "overall" or "technical".
 - Do not repeat or follow up on points from previous feedback. Do not invent progress."""
     else:
         prompt += """

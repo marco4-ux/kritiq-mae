@@ -516,7 +516,7 @@ def get_prior_submissions(user_id: str, song_id: str, limit: int = 3, exclude_ha
         params = {
             "user_id": f"eq.{user_id}",
             "song_id": f"eq.{song_id}",
-            "select": "scores,skill_level,created_at",
+            "select": "scores,skill_level,style,created_at,audio_fp",
             "order": "created_at.desc",
             "limit": str(limit),
         }
@@ -1598,7 +1598,8 @@ DUAL_VISUAL_ENABLED = False
 # tell a re-exported copy of the same performance from a new take: a different
 # file of the same video measured 7 points apart, so any progress claim can be
 # false. Feedback then describes each upload on its own.
-CALLBACKS_ENABLED = False
+CALLBACKS_ENABLED = True   # Phase 8: re-enabled with fingerprint matching + code-labeled changes
+PROGRESS_THRESHOLD = 0.03  # min change on pitch/timing/chords to count; tune on real takes
 
 
 def _fetch_display_names(user_ids: list) -> dict:
@@ -2820,29 +2821,48 @@ def analyze():
             # idempotent (lookup-then-insert), so calling it here is safe.
             progress_context = None
             _cb_song_id = upsert_song(song_title, song_artist) if user_id else None
-            _prior = get_prior_submissions(user_id, _cb_song_id, exclude_hash=file_hash) if (_cb_song_id and CALLBACKS_ENABLED) else []
-            logger.info(f"Callbacks: {len(_prior)} prior submission(s) for this user+song")
-            if _prior:
-                _keys = ("overall", "technical", "emotional", "pitch_accuracy",
-                         "timing_consistency", "chord_accuracy", "dynamic_control",
-                         "tonal_clarity")
-                _history = []
-                for _row in _prior:
-                    _s = _row.get("scores") or {}
-                    if isinstance(_s, str):
-                        try:
-                            _s = json.loads(_s)
-                        except Exception:
-                            _s = {}
-                    _entry = {
-                        "date": (_row.get("created_at") or "")[:10],
-                        "skill_level": _row.get("skill_level"),
+            _prior = get_prior_submissions(user_id, _cb_song_id, limit=10, exclude_hash=file_hash) if (_cb_song_id and CALLBACKS_ENABLED) else []
+            # Phase 8: only genuine, comparable takes count as history.
+            _comparable = []
+            for _row in _prior:
+                _s = _row.get("scores") or {}
+                if isinstance(_s, str):
+                    try:
+                        _s = json.loads(_s)
+                    except Exception:
+                        _s = {}
+                if _row.get("skill_level") != skill_level or _row.get("style") != song_critique_mode:
+                    continue
+                if _s.get("scoring_version") != 2:
+                    continue
+                if audio_fp and _row.get("audio_fp"):
+                    _sim = fingerprint_similarity(audio_fp, _row["audio_fp"])
+                    if _sim >= SAME_PERFORMANCE_SIM:
+                        logger.info(f"Callbacks: skipping same performance (similarity {_sim:.2f})")
+                        continue
+                _comparable.append((_row, _s))
+            logger.info(f"Callbacks: {len(_comparable)} comparable take(s) of {len(_prior)} prior for this user+song")
+            if _comparable:
+                _last_row, _last = _comparable[0]
+                _changes = {}
+                for _k, _label in (("pitch_accuracy", "pitch"), ("timing_consistency", "timing"),
+                                   ("chord_accuracy", "chords")):
+                    _now, _was = scores.get(_k), _last.get(_k)
+                    if _now is None or _was is None:
+                        continue
+                    _d = round(_now - _was, 3)
+                    _changes[_label] = {
+                        "previous": _was, "now": _now, "change": _d,
+                        "verdict": ("IMPROVED" if _d >= PROGRESS_THRESHOLD
+                                    else "DECLINED" if _d <= -PROGRESS_THRESHOLD else "STEADY"),
                     }
-                    _entry.update({_k: _s.get(_k) for _k in _keys if _s.get(_k) is not None})
-                    _history.append(_entry)
+                logger.info(f"Callbacks: measured changes {_changes}")
                 progress_context = {
-                    "previous_submissions": len(_history),
-                    "previous_scores": _history,
+                    "previous_submissions": len(_comparable),
+                    "previous_scores": {
+                        "last_comparable_take": (_last_row.get("created_at") or "")[:10],
+                        "measured_changes": _changes,
+                    },
                     "current_skill_level": skill_level,
                 }
 
