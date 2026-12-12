@@ -1504,12 +1504,14 @@ def search_songs():
         # This does NOT decide original-vs-cover: both are primary
         # recordings, and only the performer knows which they covered.
         # It exists so the live version stops outranking the studio take.
+        # Keep Deezer's own order (relevance): it lists Ray Charles' "Hit the
+        # Road Jack" first, while re-sorting by `rank` (global popularity)
+        # pushed it to 8th behind covers. Only demote real variants
+        # (remix/live/karaoke...); remasters count as originals.
         tracks = sorted(
             data.get("data", []),
-            key=lambda t: (
-                0 if not (t.get("title_version") or "").strip() else 1,
-                -(t.get("rank") or 0),
-            ),
+            key=lambda t: 1 if _HUM_VARIANT_RE.search(
+                f"{t.get('title') or ''} {t.get('title_version') or ''}") else 0,
         )
 
         results = []
