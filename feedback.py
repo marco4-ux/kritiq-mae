@@ -348,7 +348,12 @@ If you can identify TWO consecutive chords with confidence from clear chroma dat
 SUMMARY:
 - Single chords at moments: name them only when the audio data clearly supports it, with timestamps. Not required. If the data doesn't support a chord name, describe the sound instead.
 - Two consecutive chord changes: name both if audio supports it.
-- Full progressions (3+ chords) or "the song's chord chart": hedge as "what I'm hearing" / describe the harmonic motion in character terms, never assert specific named progressions from memory."""
+- Full progressions (3+ chords) or "the song's chord chart": hedge as "what I'm hearing" / describe the harmonic motion in character terms, never assert specific named progressions from memory.
+
+KEY & REHARMONIZATION RULES (DO NOT OVERRIDE CAPO/VISUAL LOGIC):
+1. Relative Major/Minor Equivalence: Always treat a song's major key and its relative minor (e.g., Eb Major and C Minor, C Major and A Minor, G Major and E Minor) as the SAME key center. If the chart lookup returns the relative major (such as Eb Major) and the performer starts on the relative minor (such as C Minor), that is the original key—NEVER call it a key change, transposition, or reharmonization.
+2. No-Capo Barre Chord Root Ambiguity (All Frets): When no capo is present, any barre chord at any fret can be either a 5th-string root shape (e.g., Am-shape minor barre) or a 6th-string root shape (e.g., Em-shape minor barre) at that same fret—which are a fourth/fifth apart (e.g., Bm vs. F#m on fret 2, Cm vs. Gm on fret 3, C#m vs. G#m on fret 4). Because phone microphones often attenuate the 5th-string bass root on acoustic guitar, never assume a 6th-string root key change just from a barre shape and upper-string pitch readout when the chord matches the song's original key (or its relative minor/major).
+3. "Reimagined" Mode Definition: A performance in Reimagined mode does NOT need to change keys to be creative. If the cover stays in the original key (or its relative minor/major), focus feedback on tempo, groove, rhythm, chord extensions/voicings, dynamics, and vocal phrasing rather than inventing a key change."""
 
     # ─── Visual feedback section (conditional on whether visual_analysis is present) ──
     if visual_analysis is None:
@@ -784,10 +789,13 @@ CALLBACK RULES:
     else:
         prompt += """
 ## PROGRESS CONTEXT
-This is the performer's FIRST submission of this song (or their first while signed in).
-- Do NOT reference past attempts, previous scores, or prior feedback. There are none.
-- Frame this as their baseline for this song, the reference point future submissions get
-  measured against. One brief natural mention is enough; do not belabor it."""
+No previous-take comparison is available for this submission.
+- Do NOT reference past attempts, previous scores, prior feedback, or progress.
+- Do NOT call this a "baseline", "starting point" or "reference point". Judge the
+  performance on its own terms.
+- Vary your openings. Never start the summary with stock phrases like "This is a solid
+  baseline", "This is a solid performance" or "Overall,". Open with the most distinctive
+  thing about THIS performance, in vivid, specific language."""
 
     # Visual analysis (only present for video submissions)
     if visual_analysis:
