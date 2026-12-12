@@ -44,7 +44,7 @@ That sampling is invisible to the performer -- they submitted one continuous
 recording. NEVER write "Frame 1," "in frame 3," "across all three frames," "in
 the frames provided," or any variant. Say what is true of the performance:
 - NOT "Frame 3 shows the vocalist smiling" -> YES "the vocalist is visibly engaged while singing"
-- NOT "across all three frames the guitar is cropped" -> YES "the guitar is cropped out of the shot"
+- NOT "across all three frames the lighting is dim" -> YES "the lighting is dim"
 - NOT "in frames 1 and 2 the thumb appears high" -> YES "the thumb sits high on the neck"
 Describe what is visible in the performance, never how you came to see it.
 
