@@ -388,6 +388,36 @@ def compute_file_hash(file_path: str) -> str:
 SAME_PERFORMANCE_SIM = 0.75  # tune from logged similarities on real takes
 
 
+# ─── Lyrics transcription: self-hosted Whisper (faster-whisper) ─────
+# Replaces OpenAI's hosted Whisper: no API key to steal, no per-call bill.
+# The model is baked into the image at build time (see Dockerfile).
+import threading
+WHISPER_MODEL_NAME = os.environ.get("WHISPER_MODEL", "small")
+LOCAL_WHISPER_ENABLED = os.environ.get("LOCAL_WHISPER", "1") != "0"
+_whisper_model = None
+_whisper_lock = threading.Lock()
+
+
+def transcribe_vocals(wav_path: str):
+    """Transcribe sung vocals locally. Returns text, or None on any failure.
+    One transcription at a time (lock) so concurrent uploads don't
+    oversubscribe the CPU or load the model twice."""
+    global _whisper_model
+    try:
+        with _whisper_lock:
+            if _whisper_model is None:
+                from faster_whisper import WhisperModel
+                _whisper_model = WhisperModel(WHISPER_MODEL_NAME, device="cpu", compute_type="int8")
+            segments, _info = _whisper_model.transcribe(
+                wav_path, beam_size=1, vad_filter=False, condition_on_previous_text=False,
+            )
+            text = " ".join(s.text.strip() for s in segments).strip()
+        return text or None
+    except Exception as e:
+        logger.warning(f"Local Whisper failed (continuing without lyrics): {e}")
+        return None
+
+
 def compute_audio_fingerprint(path: str, max_seconds: int = 120):
     """Raw Chromaprint fingerprint (list of ints), or None on any failure."""
     try:
@@ -2784,20 +2814,11 @@ def analyze():
 
         # ─── Step 7b: Whisper transcription (vocals only) ───────────
         lyrics_transcript = None
-        if OPENAI_API_KEY and "vocal" in instrument.lower():
-            try:
-                logger.info("Step 7b: Transcribing vocals with Whisper...")
-                import openai
-                client = openai.OpenAI(api_key=OPENAI_API_KEY)
-                with open(analysis_wav, "rb") as audio_file:
-                    transcript = client.audio.transcriptions.create(
-                        model="whisper-1",
-                        file=audio_file,
-                    )
-                lyrics_transcript = transcript.text
-                logger.info(f"Whisper transcript: {lyrics_transcript[:100]}...")
-            except Exception as e:
-                logger.warning(f"Whisper transcription failed: {e}")
+        if LOCAL_WHISPER_ENABLED and "vocal" in instrument.lower():
+            logger.info(f"Step 7b: Transcribing vocals with local Whisper ({WHISPER_MODEL_NAME})...")
+            _tw = time.time()
+            lyrics_transcript = transcribe_vocals(analysis_wav)
+            logger.info(f"Step 7b: transcript in {time.time() - _tw:.1f}s: {(lyrics_transcript or '')[:100]}")
         
         # ─── Step 8: Claude feedback ─────────────────────────────────
         feedback = None
