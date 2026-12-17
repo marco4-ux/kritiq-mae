@@ -40,7 +40,7 @@ CLAUDE_MODEL = "claude-sonnet-4-6"
 
 GENRE_LIST = [
     "Pop", "Rock", "R&B / Soul", "Country", "Hip-Hop / Rap",
-    "Singer-Songwriter / Folk / Acoustic", "Alternative / Indie Rock", "Blues",
+    "Singer-Songwriter / Folk / Acoustic", "Acoustic / Fingerstyle", "Alternative / Indie Rock", "Blues",
     "Jazz", "Funk / Disco", "Gospel / Spiritual", "Classical", "Musical Theatre",
     "Americana / Bluegrass", "Reggae / Ska", "Grunge / Post-Punk",
     "Synth-Pop / 80s Retro", "Afrobeats / Dancehall", "Latin Pop / Reggaeton",
@@ -544,7 +544,9 @@ def _build_user_prompt(
 - Skill Level: {artist_context.get('skill_level', 'Not specified')}
 - Genre: {artist_context.get('genre', 'Not specified')}
 - Environment: {artist_context.get('environment', 'Not specified')}
-- Capo Position: {artist_context.get('capo', 'none')}"""
+- Capo Position: {artist_context.get('capo', 'none')}
+
+GENRE LENS: The performer chose "{artist_context.get('genre') or 'Not specified'}" as the genre for this performance. Judge and describe the performance through that genre's conventions (feel, groove, phrasing, tone, dynamics) in every section, including the summary. Never describe it as a different genre (e.g. do not call it a "classical reimagining" when the chosen genre is Rock). If no genre is specified, do not assume one."""
 
     capo = artist_context.get("capo", "none")
     if capo and capo != "none" and song_critique_mode != "Original Track Mode":
@@ -776,12 +778,14 @@ Previous feedback summary: {json.dumps(prev, indent=2) if prev else 'None availa
 This submission's skill level: {progress_context.get('current_skill_level', 'unknown')}
 
 CALLBACK RULES:
-- Mention their previous take ONLY through "measured_changes" above. Each metric has
-  a verdict decided by the app: IMPROVED, DECLINED or STEADY. This applies everywhere,
-  including the summary.
+- Mention their history ONLY through "measured_changes" (vs their last take) and
+  "changes_since_first_take" (vs their first take of this song, when present). Each
+  metric has a verdict decided by the app: IMPROVED, DECLINED or STEADY. This applies
+  everywhere, including the summary. "take_number" says which take this is (e.g. take 5)
+  and may be mentioned.
 - You may say pitch, timing or chords improved or declined ONLY if its verdict says so.
   Never infer progress from any other number. Never present a STEADY metric as a change.
-- If every verdict is STEADY, do not mention previous takes at all.
+- If every verdict in both comparisons is STEADY, do not mention previous takes at all.
 - Never comment on the history of dynamics, tone, "emotional", "overall" or "technical".
 - Do not repeat or follow up on points from previous feedback. Do not invent progress."""
     else:

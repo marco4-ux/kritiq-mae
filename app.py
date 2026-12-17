@@ -2538,12 +2538,21 @@ def analyze():
         try:
             _song_id = upsert_song(request.form.get("song_title", ""), request.form.get("song_artist", ""))
             _inst = request.form.get("instrument", "")
+            _genre = request.form.get("genre") or ""
+            _env = request.form.get("environment", "Bedroom Tape") or ""
+            _choices = (request.form.get("creative_choices")
+                        or request.form.get("intentional_choices") or "")
             _params = {
                 "user_id": f"eq.{user_id}",
                 "skill_level": f"eq.{skill_level_early}",
                 "style": f"eq.{song_critique_mode}",
                 "song_id": f"eq.{_song_id}",
                 "instrument": f"eq.{_inst}" if _inst else "is.null",
+                # Genre, environment and creative choices change the feedback,
+                # so a reuse must match them too.
+                "genre": f"eq.{_genre}" if _genre else "is.null",
+                "environment": f"eq.{_env}" if _env else "is.null",
+                "intentional_choices": f"eq.{_choices}" if _choices else "is.null",
                 "status": "eq.completed",
                 "scores->>scoring_version": "eq.2",
                 "select": "id,style,stems,performance_analysis,scores,feedback,visual_analysis,visual_kind,file_hash,audio_fp",
@@ -2846,7 +2855,7 @@ def analyze():
             # idempotent (lookup-then-insert), so calling it here is safe.
             progress_context = None
             _cb_song_id = upsert_song(song_title, song_artist) if user_id else None
-            _prior = get_prior_submissions(user_id, _cb_song_id, limit=10, exclude_hash=file_hash) if (_cb_song_id and CALLBACKS_ENABLED) else []
+            _prior = get_prior_submissions(user_id, _cb_song_id, limit=100, exclude_hash=file_hash) if (_cb_song_id and CALLBACKS_ENABLED) else []
             # Phase 8: only genuine, comparable takes count as history.
             _comparable = []
             for _row in _prior:
@@ -2868,25 +2877,35 @@ def analyze():
                 _comparable.append((_row, _s))
             logger.info(f"Callbacks: {len(_comparable)} comparable take(s) of {len(_prior)} prior for this user+song")
             if _comparable:
+                def _verdicts(_ref):
+                    _out = {}
+                    for _k, _label in (("pitch_accuracy", "pitch"), ("timing_consistency", "timing"),
+                                       ("chord_accuracy", "chords")):
+                        _now, _was = scores.get(_k), _ref.get(_k)
+                        if _now is None or _was is None:
+                            continue
+                        _d = round(_now - _was, 3)
+                        _out[_label] = {
+                            "previous": _was, "now": _now, "change": _d,
+                            "verdict": ("IMPROVED" if _d >= PROGRESS_THRESHOLD
+                                        else "DECLINED" if _d <= -PROGRESS_THRESHOLD else "STEADY"),
+                        }
+                    return _out
+
+                # _comparable is newest first: [0] = last take, [-1] = first take.
                 _last_row, _last = _comparable[0]
-                _changes = {}
-                for _k, _label in (("pitch_accuracy", "pitch"), ("timing_consistency", "timing"),
-                                   ("chord_accuracy", "chords")):
-                    _now, _was = scores.get(_k), _last.get(_k)
-                    if _now is None or _was is None:
-                        continue
-                    _d = round(_now - _was, 3)
-                    _changes[_label] = {
-                        "previous": _was, "now": _now, "change": _d,
-                        "verdict": ("IMPROVED" if _d >= PROGRESS_THRESHOLD
-                                    else "DECLINED" if _d <= -PROGRESS_THRESHOLD else "STEADY"),
-                    }
-                logger.info(f"Callbacks: measured changes {_changes}")
+                _first_row, _first = _comparable[-1]
+                _changes = _verdicts(_last)
+                _since_first = _verdicts(_first) if len(_comparable) > 1 else None
+                logger.info(f"Callbacks: take {len(_comparable) + 1}; vs last {_changes}; vs first {_since_first}")
                 progress_context = {
                     "previous_submissions": len(_comparable),
                     "previous_scores": {
+                        "take_number": len(_comparable) + 1,
                         "last_comparable_take": (_last_row.get("created_at") or "")[:10],
                         "measured_changes": _changes,
+                        "first_comparable_take": (_first_row.get("created_at") or "")[:10],
+                        "changes_since_first_take": _since_first,
                     },
                     "current_skill_level": skill_level,
                 }
