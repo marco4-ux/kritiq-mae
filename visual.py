@@ -196,11 +196,36 @@ Score their visual presence on a scale of 1-10 where:
 
 CRITICAL: If you see evidence of multiple camera angles across the frames (different shots/perspectives), the score MUST be 9.0 or higher. Multiple cameras = professional production, period. Do not score multi-camera setups below 9.0.
 
+The rubric above is the PRESENCE score. Before scoring, classify the framing:
+- "close_up": the frames mainly show the instrument and/or hands; the
+  performer's face and upper body are not visible in most frames.
+- "performer_visible": the performer's face and upper body are visible in
+  most frames.
+
+VISIBILITY GATE:
+- presence_score: score it ONLY when framing is "performer_visible". For
+  "close_up" it MUST be null. Never infer presence from hands alone.
+- technique_score: score the visible playing technique (hand position,
+  fretting/picking or bowing, posture as it affects playing) on 1-10:
+  9-10 clean, relaxed, efficient; 8-8.9 solid with minor habits;
+  6-7.9 functional with visible habits worth correcting; 4-5.9 clear
+  problems. If the hands/instrument are not visible enough to judge: null.
+- Tag every visual_feedback item with "bucket": "technique" or "presence".
+  No "presence" items when framing is "close_up". A lighting or framing note
+  is "technique" when it is about seeing the hands, otherwise "presence".
+
+GUARDRAILS:
+- Never mention pick angle.
+- Never state a physical cause (tension, grip, wrist angle, fatigue, strain)
+  unless it is plainly visible in the frames. Describe what is seen, not why.
+
 Respond ONLY with valid JSON:
 {
-    "presence_score": <float 1-10>,
+    "framing": "close_up" | "performer_visible",
+    "technique_score": <float 1-10 or null>,
+    "presence_score": <float 1-10 or null>,
     "visual_feedback": [
-        {"point": "Brief headline", "detail": "Specific observation and actionable advice"},
+        {"bucket": "technique" | "presence", "point": "Brief headline", "detail": "Specific observation and actionable advice"},
     ],
     "summary": "1-2 sentence visual assessment"
 }
@@ -354,8 +379,16 @@ Be constructive and specific. Focus on what the performer can control and improv
     try:
         parsed = json.loads(text)
         return {
-            "presence_score": parsed.get("presence_score", 5.0),
-            "visual_feedback": parsed.get("visual_feedback", []),
+            # Visibility gate: close-ups get no presence score or presence
+            # items, even if the model returns them anyway.
+            "presence_score": None if parsed.get("framing") == "close_up"
+                              else parsed.get("presence_score", 5.0),
+            "technique_score": parsed.get("technique_score"),
+            "framing": parsed.get("framing"),
+            "visual_feedback": [
+                i for i in (parsed.get("visual_feedback") or [])
+                if not (parsed.get("framing") == "close_up" and i.get("bucket") == "presence")
+            ],
             "summary": parsed.get("summary", ""),
             "analysis_type": mode,
         }
