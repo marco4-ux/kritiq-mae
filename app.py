@@ -182,25 +182,47 @@ def upload_for_replicate(file_path):
 
 # ─── Helper: Deezer reference lookup + analysis ──────────────────────
 
-def fetch_deezer_reference(song_title: str, song_artist: str) -> dict:
+def fetch_deezer_reference(song_title: str, song_artist: str, deezer_id: str = None) -> dict:
     """
-    Search Deezer for a song, download the 30s preview, run Librosa on it.
+    Build the reference from the exact Deezer track the user picked
+    (deezer_id). Falls back to a title+artist search only when no id was sent.
+    Downloads the 30s preview and runs Librosa on it.
     """
     query = f"{song_title} {song_artist}".strip()
-    if not query:
+    if not query and not deezer_id:
         return None
-    
+
     try:
-        logger.info(f"Deezer reference lookup: {query}")
-        search_resp = http_requests.get(
-            "https://api.deezer.com/search",
-            params={"q": query},
-            timeout=15,
-        )
-        search_resp.raise_for_status()
-        search_data = search_resp.json()
-        
-        if not search_data.get("data"):
+        track = None
+        if deezer_id:
+            logger.info(f"Deezer reference lookup: track {deezer_id}")
+            tr_resp = http_requests.get(
+                f"https://api.deezer.com/track/{deezer_id}", timeout=15,
+            )
+            tr_resp.raise_for_status()
+            tr_data = tr_resp.json()
+            if tr_data.get("id") and not tr_data.get("error"):
+                track = tr_data
+            else:
+                logger.info(f"Deezer track {deezer_id} not found, falling back to search")
+
+        if track is None:
+            if not query:
+                return None
+            logger.info(f"Deezer reference lookup: {query}")
+            search_resp = http_requests.get(
+                "https://api.deezer.com/search",
+                params={"q": query},
+                timeout=15,
+            )
+            search_resp.raise_for_status()
+            search_data = search_resp.json()
+
+            if not search_data.get("data"):
+                logger.info(f"No Deezer results for: {query}")
+                return None
+
+            track = search_data["data"][0]
             logger.info(f"No Deezer results for: {query}")
             return None
         
@@ -260,19 +282,22 @@ def _supabase_headers():
         "Prefer": "return=representation",
     }
 
-def get_cached_reference(song_title: str, song_artist: str) -> dict:
+def get_cached_reference(song_title: str, song_artist: str, deezer_id: str = None) -> dict:
+
     """Look up cached song reference from Supabase."""
     if not SUPABASE_URL or not SUPABASE_SERVICE_KEY:
         return None
     
     try:
+        # Exact track when the user picked one (per-track table);
+        # otherwise the legacy title+artist row in songs.
         resp = http_requests.get(
-            f"{SUPABASE_URL}/rest/v1/songs",
+            f"{SUPABASE_URL}/rest/v1/{'song_references' if deezer_id else 'songs'}",
             headers=_supabase_headers(),
             params={
-                "title": f"eq.{song_title}",
-                "artist": f"eq.{song_artist}",
-                "select": "id,reference_analysis,deezer_id",
+                **({"deezer_id": f"eq.{deezer_id}"} if deezer_id
+                   else {"title": f"eq.{song_title}", "artist": f"eq.{song_artist}"}),
+                "select": "reference_analysis,deezer_id",
                 "limit": "1",
             },
             timeout=10,
@@ -309,6 +334,25 @@ def cache_song_reference(track_info: dict, reference_analysis: dict) -> None:
             "reference_source": "deezer",
             "reference_analyzed_at": datetime.now(timezone.utc).isoformat(),
         }
+
+        # Per-track cache: one row per exact Deezer version, kept apart from
+        # songs (one row per song = leaderboard identity).
+        if track_info.get("deezer_id"):
+            r2 = http_requests.post(
+                f"{SUPABASE_URL}/rest/v1/song_references",
+                headers={**_supabase_headers(), "Prefer": "resolution=merge-duplicates,return=minimal"},
+                params={"on_conflict": "deezer_id"},
+                json={
+                    "deezer_id": track_info["deezer_id"],
+                    "title": track_info.get("title", ""),
+                    "artist": track_info.get("artist", ""),
+                    "album": track_info.get("album"),
+                    "reference_analysis": reference_analysis,
+                },
+                timeout=10,
+            )
+            if r2.status_code >= 400:
+                logger.warning(f"Per-track cache save HTTP {r2.status_code}: {r2.text[:300]}")
         
         resp = http_requests.post(
             f"{SUPABASE_URL}/rest/v1/songs",
@@ -1595,13 +1639,17 @@ def search_songs():
         for track in tracks:
             title = track.get("title", "")
             artist = track.get("artist", {}).get("name", "")
-            key = f"{title.lower()}|{artist.lower()}"
+            album = (track.get("album") or {}).get("title", "")
+            # Album in the key: a studio and a live release with the same
+            # title are different versions and must both be pickable.
+            key = f"{title.lower()}|{artist.lower()}|{album.lower()}"
             if key not in seen:
                 seen.add(key)
                 results.append({
                     "title": title,
                     "artist": artist,
                     "id": track.get("id"),
+                    "album": album,
                 })
         
         return jsonify({"results": results})
@@ -2707,7 +2755,10 @@ def analyze():
         
         song_title = request.form.get("song_title", "")
         song_artist = request.form.get("song_artist", "")
-        
+        # Exact Deezer track picked in the dropdown (digits only, else ignored).
+        song_deezer_id = (request.form.get("song_deezer_id") or "").strip()
+        song_deezer_id = song_deezer_id if song_deezer_id.isdigit() else None
+
         reference_analysis = None
         reference_track = None
 
@@ -2748,13 +2799,13 @@ def analyze():
                 gc.collect()
                 reference_track = {"title": song_title, "artist": song_artist, "source": "user_upload"}
             else:
-                cached = get_cached_reference(song_title, song_artist)
+                cached = get_cached_reference(song_title, song_artist, song_deezer_id)
                 if cached:
                     reference_analysis = cached
                     reference_track = {"title": song_title, "artist": song_artist, "source": "cache"}
                 else:
                     logger.info("Fetching Deezer reference for strict mode scoring...")
-                    deezer_ref = fetch_deezer_reference(song_title, song_artist)
+                    deezer_ref = fetch_deezer_reference(song_title, song_artist, song_deezer_id)
                     if deezer_ref:
                         reference_analysis = deezer_ref["analysis"]
                         reference_track = deezer_ref["track"]
@@ -2763,13 +2814,13 @@ def analyze():
                         logger.info("No Deezer reference found, falling back to creative mode")
                         ref_mode = "creative"
         elif ref_mode == "creative" and song_title:
-            cached = get_cached_reference(song_title, song_artist)
+            cached = get_cached_reference(song_title, song_artist, song_deezer_id)
             if cached:
                 reference_analysis = cached
                 reference_track = {"title": song_title, "artist": song_artist, "source": "cache"}
             else:
                 logger.info("Fetching Deezer reference for New Cover context...")
-                deezer_ref = fetch_deezer_reference(song_title, song_artist)
+                deezer_ref = fetch_deezer_reference(song_title, song_artist, song_deezer_id)
                 if deezer_ref:
                     reference_analysis = deezer_ref["analysis"]
                     reference_track = deezer_ref["track"]
