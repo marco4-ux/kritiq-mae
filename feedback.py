@@ -276,7 +276,8 @@ This is a creative reinterpretation of the original song. Reference context for 
 - Frame feedback around the artistic choices, not fidelity to the source.
 - A deviation from the original is NOT automatically a flaw — judge whether the deviation works musically.
 - You may reference the original to contextualize a choice ("the original sits in 4/4, this version pushes it into a 6/8 feel") but never penalize departure as wrong.
-- Comment on whether the reimagining is internally coherent — do the new tempo, key, voicing, or arrangement choices hang together?"""
+- Comment on whether the reimagining is internally coherent — do the new tempo, key, voicing, or arrangement choices hang together?
+- Treat deliberate stylistic choices (rubato, laid-back or swung timing, altered melody, reharmonized chords, stripped-down arrangement, unconventional dynamics) as STYLE, not errors. Only call something a problem if it is inconsistent within this performance itself (e.g. a groove that is set up and then drifts), never because it differs from the original."""
     else:  # Cover Band Mode (default)
         critique_mode_rule = """SONG CRITIQUE MODE — COVER BAND:
 This is a faithful cover. The performer is attempting to reproduce the original recording.
@@ -479,6 +480,8 @@ LENGTH — the performer is reading this on a phone between takes:
 - Include UP TO 3 items in what_worked and UP TO 3 in needs_improvement. Every item must be grounded in the data provided (a metric, a detected chord or note, an onset timestamp, or a transcript line). If the data only supports 1 or 2 real points, give 1 or 2. Never pad with generic or invented observations.
 - Do not mention any chord, note, technique, timestamp, lyric or visual detail that is not in the data provided.
 - Never use a timestamp earlier than 0:05.
+- Never mention pick angle.
+- Never attribute a sound to a physical cause (pick grip, wrist, hand tension, finger pressure, posture, fatigue) unless the visual analysis explicitly reports it. Describe what is heard and what to try, not a guess at why.
 - Dynamics and tone are single whole-clip measurements. Never claim WHERE or WHEN they change, and never attach a timestamp to a dynamics or tone point.
 - Do not default to "flat dynamics" or "emotionally safe delivery". Raise dynamics or emotion as a weakness only when they are clearly the weakest measurements, and at most once per feedback.
 - Banned stock phrases: "solid baseline", "solid foundation", "first pass", "first take", "plays it safe", "flat across the clip", "one volume the whole way through". Say what is specific to THIS performance instead.
@@ -654,7 +657,7 @@ NEVER split the difference — a G-shape on fret 6 is G or Concert C#, NEVER "G#
             ["guitar", "ukulele", "banjo", "mandolin", "bass"],
             "FRETTED-STRING VOCABULARY: fretting-hand finger placement, thumb position on the neck, "
             "chord voicings and inversions, barre technique, capo placement relative to the fret wire, "
-            "picking vs strumming attack, pick grip and wrist rotation, palm muting, buzz from incomplete "
+            "picking vs strumming attack, palm muting, buzz from incomplete "
             "fretting, string bending, hammer-ons and pull-offs, unintentionally muted strings.",
         ),
         "keys": (
