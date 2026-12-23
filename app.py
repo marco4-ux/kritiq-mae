@@ -411,7 +411,18 @@ def transcribe_vocals(wav_path: str):
             segments, _info = _whisper_model.transcribe(
                 wav_path, beam_size=1, vad_filter=False, condition_on_previous_text=False,
             )
-            text = " ".join(s.text.strip() for s in segments).strip()
+            # Keep each sung line's start time so vocal feedback can only be
+            # anchored where singing was actually detected.
+            parts = []
+            for s in segments:
+                t = s.text.strip()
+                if t:
+                    parts.append(f"[{int(s.start // 60)}:{int(s.start % 60):02d}] {t}")
+            text = " ".join(parts).strip()
+        # A handful of words from a full vocal take is junk, not lyrics:
+        # treat it as no transcript rather than letting it be critiqued.
+        if sum(len(p.split()) - 1 for p in parts) < 4:
+            return None
         return text or None
     except Exception as e:
         logger.warning(f"Local Whisper failed (continuing without lyrics): {e}")
@@ -2920,6 +2931,18 @@ def analyze():
                 visual_analysis=visual_analysis,
                 lyrics_transcript=lyrics_transcript,
             )
+        # Andy: no timestamps before 0:05. Safety net in case the model still
+        # produces one: clears the badge (the prompt rules cover the text).
+        if isinstance(feedback, dict):
+            for _sec in ("what_worked", "needs_improvement"):
+                for _item in feedback.get(_sec) or []:
+                    _ts = str(_item.get("timestamp") or "")
+                    try:
+                        _m, _s = _ts.split(":")
+                        if int(_m) * 60 + int(_s) < 5:
+                            _item["timestamp"] = None
+                    except ValueError:
+                        pass
         t5 = time.time()
         
         # ─── Step 9: Save submission ─────────────────────────────────

@@ -478,6 +478,7 @@ Respond ONLY with valid JSON in this exact format:
 LENGTH — the performer is reading this on a phone between takes:
 - Include UP TO 3 items in what_worked and UP TO 3 in needs_improvement. Every item must be grounded in the data provided (a metric, a detected chord or note, an onset timestamp, or a transcript line). If the data only supports 1 or 2 real points, give 1 or 2. Never pad with generic or invented observations.
 - Do not mention any chord, note, technique, timestamp, lyric or visual detail that is not in the data provided.
+- Never use a timestamp earlier than 0:05.
 - Dynamics and tone are single whole-clip measurements. Never claim WHERE or WHEN they change, and never attach a timestamp to a dynamics or tone point.
 - Do not default to "flat dynamics" or "emotionally safe delivery". Raise dynamics or emotion as a weakness only when they are clearly the weakest measurements, and at most once per feedback.
 - Banned stock phrases: "solid baseline", "solid foundation", "first pass", "first take", "plays it safe", "flat across the clip", "one volume the whole way through". Say what is specific to THIS performance instead.
@@ -732,7 +733,8 @@ The following lyrics were transcribed from the actual audio recording using Whis
 RULES:
 - You may reference these lyrics when commenting on word clarity, emotional delivery of specific lines, phrasing choices (where the performer breathes, pauses, emphasizes), or how the lyrics connect to the instrumental performance.
 - Lyrics feedback does NOT replace instrumental feedback. Vocal and instrumental feedback are separate — do both. Name chords only where the audio data supports it (see the chord rules above).
-- When you reference a lyric, anchor it to the nearest onset timestamp from the onset list provided below.
+- Each lyric line is prefixed with the time it was sung, e.g. "[0:09]". When you reference a lyric or comment on the vocals at a specific moment, use that time. Never place a vocal timestamp before the first sung line.
+- Never mention the transcription, the transcript or any tool by name. If the lyrics look incomplete or garbled, that is a limitation of the transcription, NOT a flaw in the singing: do not critique diction or vocal clarity because of it.- When you reference a lyric, anchor it to the nearest onset timestamp from the onset list provided below.
 - Lyrics feedback does NOT replace chord/note feedback. You MUST still reference specific chord names in every guitar-related feedback item, even when commenting on lyrics. Vocal and instrumental feedback are separate — do both."""
 
     # Notable pitch moments (sampled across the performance)
@@ -757,6 +759,9 @@ RULES:
     # Notable onset timestamps (sampled across the performance) — ANCHOR LIST FOR FEEDBACK
     onsets = analysis.get("onset_timestamps", [])
     if onsets:
+        # Andy: no timestamps before 0:05. The first seconds are usually
+        # count-in/intro, and the earliest onsets made the AI anchor at 0:01.
+        onsets = [t for t in onsets if t >= 5.0]
         total = len(onsets)
         early = onsets[:5]
         mid_start = max(0, total // 2 - 2)
