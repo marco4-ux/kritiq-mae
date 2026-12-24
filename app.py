@@ -223,10 +223,7 @@ def fetch_deezer_reference(song_title: str, song_artist: str, deezer_id: str = N
                 return None
 
             track = search_data["data"][0]
-            logger.info(f"No Deezer results for: {query}")
-            return None
-        
-        track = search_data["data"][0]
+
         preview_url = track.get("preview")
         if not preview_url:
             logger.info(f"Deezer track found but no preview URL")
